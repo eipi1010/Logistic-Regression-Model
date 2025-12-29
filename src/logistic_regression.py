@@ -1,61 +1,52 @@
 from imports import *
 
 class LogisticRegression:
-    def __init__ (self, X_train: np.ndarray, y_train: np.ndarray):
+    def __init__(self, X_train: np.ndarray, y_train: np.ndarray):
         self.X_train = X_train
         self.y_train = y_train
-        pass
-    #y=XW+b
-    def logistic_regression(self, weights: np.ndarray, bias: float) -> tuple[np.ndarray, float]:
-        print("yes")
-        iter: int = 0
-        while iter < 10:
-            weights, bias = self.step(weights, bias)
-            print(1)
-            iter += 1
 
-        acc: float = self.likely_maximum_estimator(self, weights, bias)
-        print(acc)
+    def logistic_regression(self, weights: np.ndarray, bias: float, iterations: int = 30) -> float:
+        for i in range(iterations):
+            weights, bias = self.step(weights, bias)
         return weights, bias
     
-    def step(self, weights:np.ndarray, bias:float) -> tuple[np.ndarray, float]:
-        prod: float = self.likely_maximum_estimator(weights, bias)
+    def predict(self, weights: np.ndarray, bias:float, X_test: np.ndarray) -> float:
+        z = self.X_train @ weights + bias
+        p = 1 / (1+np.exp(-z))
+        p = np.clip(p, 1e-10, 1 - 1e-10)
+        predictions = (p >= 0.5).astype(int)
+        return predictions
+    
+    def evaluate(self, weights: np.ndarray, bias:float) -> float:
+        z = self.X_train @ weights + bias
+        p = 1 / (1 + np.exp(-z))
+        p = np.clip(p, 1e-10, 1 - 1e-10)
+        predictions = (p >= 0.5).astype(int)
+        accuracy = np.mean(predictions == self.y_train)
+        print(f"The accuracy of the model is: {accuracy}")
+
+        return accuracy
+
+
+    def step(self, weights: np.ndarray, bias: float, lr: float = 0.01):
+        ll = self.log_likelihood(weights, bias)
         weight_updates = np.zeros_like(weights)
+        epsilon = 1e-5
+
         for i in range(len(weights)):
             w_copy = weights.copy()
-            w_copy[i] += 1e-7
-            diff = -0.01 * (self.likely_maximum_estimator(w_copy, bias) - prod)
-            weight_updates[i] = diff
+            w_copy[i] += epsilon
+            grad = (self.log_likelihood(w_copy, bias) - ll) / epsilon
+            weight_updates[i] = lr * grad
 
-
-        bias_diff = bias + 0.0000001
-        prod_diff: float = self.likely_maximum_estimator(self, weights, bias_diff)
-        bias_update = -0.01 * (prod_diff - prod)
-
-
-        bias = bias + bias_update
-        weights = weights + weight_updates
+        bias_grad = (self.log_likelihood(weights, bias + epsilon) - ll) / epsilon
+        bias += lr * bias_grad
+        weights += weight_updates
 
         return weights, bias
-    
-    def likely_maximum_estimator(self, weights:np.ndarray, bias:float) -> float:
-        log_odds: np.ndarray = self.X_train @ weights + bias
-        p: np.ndarray = 1 / (1 + np.exp(-log_odds))
-        lme: list = []
-        for i in range(len(p)):
-            if self.y_train[i] == 0:
-                lme.append(p[i])
-            elif self.y_train[i] == 1:
-                lme.append(1-p[i])
-            else:
-                raise ValueError(
-                    f"self.y.iloc of {i} is wrong: {self.y_train[i]}"
-                )
-        lmearray: np.ndarray = np.array(lme)
-        ans: float = np.prod(lmearray)
 
-        return ans
-
-    
-    
-
+    def log_likelihood(self, weights: np.ndarray, bias: float):
+        z = self.X_train @ weights + bias
+        p = 1 / (1 + np.exp(-z))
+        p = np.clip(p, 1e-10, 1 - 1e-10)
+        return np.sum(self.y_train * np.log(p) + (1 - self.y_train) * np.log(1 - p))
